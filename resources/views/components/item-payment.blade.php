@@ -1,0 +1,1 @@
+<span>{{ $item->item->order_detail }}</span>

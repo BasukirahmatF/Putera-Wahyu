@@ -1,0 +1,85 @@
+<?php
+
+namespace App\Http\Controllers\Website;
+
+use App\Http\Controllers\Controller;
+use App\Models\Customer;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+
+class ProfileController extends Controller
+{
+    public function index(Request $request)
+    {
+        return view('customer.profile', [
+            'customer' => Customer::find($request->user()->id),
+        ]);
+    }
+
+    public function apitoken(Request $request)
+    {
+        return view('customer.token', [
+            'customer' => Customer::find($request->user()->id),
+        ]);
+    }
+
+    public function regenerate(Request $request)
+    {
+        $customer = Customer::find($request->user()->id);
+        $customer->update([
+            'token' => Hash::make(Str::random(10)),
+        ]);
+
+        return redirect()->route('customer.apitoken')
+            ->with('message', ['type' => 'success', 'message' => 'api token regenerate success']);
+    }
+
+    public function update(Request $request)
+    {
+        $request->validate([
+            'name' => 'required|string',
+            'email' => 'required|unique:customers,email,' . $request->user()->id,
+            'phone' => 'required|regex:/^([0-9\s\-\+\(\)]*)$/|min:9|max:255|unique:customers,phone,' . $request->user()->id,
+            'address' => 'nullable|string',
+        ]);
+
+        $customer = Customer::find($request->user()->id);
+
+        $customer->update([
+            'name' => $request->name,
+            'email' => $request->email,
+            'phone' => $request->phone,
+            'address' => $request->address,
+        ]);
+
+        return redirect()->route('customer.profile')
+            ->with('message', ['type' => 'success', 'message' => 'Profil telah diperbaharui']);
+    }
+
+    public function password(Request $request)
+    {
+        $request->validate(['password' => 'required|string|max:255|min:8|confirmed']);
+
+        Customer::find($request->user()->id)->update(['password' => bcrypt($request->password)]);
+
+        return redirect()->route('customer.password.view')
+            ->with('message', ['type' => 'success', 'message' => 'Password telah dirubah']);
+    }
+    public function passwordView(Request $request)
+    {
+    return view('customer.password', [
+        'customer' => Customer::find($request->user()->id),
+    ]);
+    }
+
+    public function destroy()
+    {
+        Auth::guard('customer')->logout();
+
+        return redirect()->route('customer.login');
+    }
+
+   
+}
